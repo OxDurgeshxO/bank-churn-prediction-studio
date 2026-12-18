@@ -141,6 +141,18 @@ streamlit run app.py
 
 ---
 
+## 📚 Dataset Attribution & Provenance
+
+| Attribute | Details |
+| :--- | :--- |
+| **File** | `Bank_Churn_Classification_Dataset.csv` |
+| **Origin** | Classic 10,000-record European retail bank customer churn benchmark dataset (commonly published in public ML repositories as *Churn Modelling* / *Bank Customer Churn*). |
+| **Shape & Schema** | 10,000 rows × 11 columns: `CreditScore` (350–850), `Geography` (`France`: 5,014; `Germany`: 2,509; `Spain`: 2,477), `Gender` (`Male`: 5,457; `Female`: 4,543), `Age` (18–92), `Tenure` (0–10), `Balance` (0.00–250,898.09), `NumOfProducts` (1–4), `HasCrCard` (`0`/`1`), `IsActiveMember` (`0`/`1`), `EstimatedSalary` (11.58–199,992.48), and target `Churn` (`0` Retained: 7,963 / 79.63%; `1` Churned: 2,037 / 20.37%). |
+| **Adaptations in Repo** | Non-predictive identifier fields (`RowNumber`, `CustomerId`, `Surname`) are omitted from the CSV (and defensively stripped in `churn_analysis.py` if supplied), and the binary attrition target is named `Churn`. |
+| **Usage** | Provided for educational, XAI benchmarking, and portfolio demonstration purposes. |
+
+---
+
 ## 👤 Author
 **Durgesh**  
 GitHub: [@OxDurgeshxO](https://github.com/OxDurgeshxO)
