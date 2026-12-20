@@ -7,10 +7,10 @@
 
 [![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://bank-churn-prediction-studio-mrl8whyxpnhkyfvfwmtqwq.streamlit.app/)
 ![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
-![XGBoost](https://img.shields.io/badge/Model-XGBoost%20Tuned-FF6600?logo=xgboost&logoColor=white)
+![Model](https://img.shields.io/badge/Model-Gradient%20Boosting-FF6600)
 ![Scikit-Learn](https://img.shields.io/badge/ML-Scikit--Learn-F7931E?logo=scikit-learn&logoColor=white)
 ![SHAP](https://img.shields.io/badge/Explainability-SHAP%20XAI-green)
-![ROC-AUC](https://img.shields.io/badge/ROC--AUC-0.871-success)
+![ROC-AUC](https://img.shields.io/badge/ROC--AUC-0.870-success)
 ![Accuracy](https://img.shields.io/badge/Accuracy-86.65%25-brightgreen)
 
 > **An Enterprise FinTech Decision Support System combining gradient-boosted attrition forecasting, real-time SHAP explainability, and an executive retention campaign ROI simulator.**
@@ -73,11 +73,11 @@ Trained and evaluated on 10,000 customer banking records with stratified test sp
 
 | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| 🏆 **XGBoost Classifier (Tuned)** | **86.65%** | **0.784** | 0.485 | **0.600** | **0.871** | **0.698** |
-| 🥈 **Gradient Boosting** | 86.35% | 0.768 | 0.480 | 0.591 | **0.866** | 0.691 |
-| 🥉 **Random Forest (Balanced)** | 85.10% | 0.665 | **0.575** | **0.617** | **0.865** | 0.684 |
-| 📈 **Random Forest (SMOTE)** | 84.75% | 0.648 | **0.582** | 0.613 | 0.858 | 0.672 |
-| 📉 **Logistic Regression (Baseline)** | 81.10% | 0.590 | 0.198 | 0.297 | 0.772 | 0.482 |
+| 🏆 **Gradient Boosting** | **87.05%** | 0.789 | 0.496 | 0.609 | **0.870** | 0.723 |
+| 🥈 XGBoost Classifier (Tuned) | 86.85% | 0.786 | 0.486 | 0.601 | 0.868 | 0.718 |
+| 🥉 Random Forest (Balanced) | 82.25% | 0.548 | 0.725 | 0.624 | 0.864 | 0.701 |
+| 📈 Random Forest (SMOTE) | 83.80% | 0.590 | 0.666 | 0.626 | 0.860 | 0.683 |
+| 📉 Logistic Regression (Baseline) | 80.80% | 0.589 | 0.187 | 0.284 | 0.775 | 0.479 |
 
 ---
 
@@ -126,7 +126,7 @@ streamlit run app.py
 ├── app.py                                # Streamlit Enterprise Cockpit (4 Tabs)
 ├── churn_analysis.py                     # Offline ML pipeline & SHAP serialization
 ├── models/
-│   ├── bank_churn_pipeline.joblib        # Serialized preprocessor + champion XGBoost
+│   ├── bank_churn_pipeline.joblib        # Serialized preprocessor + champion Gradient Boosting
 │   ├── shap_explainer.joblib             # Serialized SHAP TreeExplainer
 │   ├── feature_names.joblib              # Transformed column metadata
 │   └── metrics.json                      # Benchmark leaderboard data
