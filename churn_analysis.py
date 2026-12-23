@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 import joblib
 
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_score
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_predict
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
@@ -24,9 +24,9 @@ from sklearn.metrics import (
     brier_score_loss,
     confusion_matrix,
     roc_curve,
-    precision_recall_curve,
 )
 from imblearn.over_sampling import SMOTE
+from imblearn.pipeline import Pipeline as ImbPipeline
 import xgboost as xgb
 import shap
 
@@ -41,6 +41,10 @@ plt.style.use("seaborn-v0_8-whitegrid" if "seaborn-v0_8-whitegrid" in plt.style.
 print("=" * 70, flush=True)
 print("[BANK] ENTERPRISE BANK CUSTOMER CHURN ML PIPELINE (2026 EDITION)", flush=True)
 print("=" * 70, flush=True)
+
+# app.py and README.md read the charts from here
+IMG_DIR = "assets/img"
+os.makedirs(IMG_DIR, exist_ok=True)
 
 # 1. LOAD & INSPECT DATASET
 csv_path = "Bank_Churn_Classification_Dataset.csv"
@@ -105,7 +109,7 @@ axes[2].set_title("Age Distribution (Retained vs Churned)", fontsize=12, fontwei
 axes[2].legend(labels=["Churned (1)", "Retained (0)"], loc="upper right")
 
 plt.tight_layout()
-plt.savefig("eda_demographics.png", dpi=300)
+plt.savefig(f"{IMG_DIR}/eda_demographics.png", dpi=300)
 plt.close()
 
 # Chart B: Correlation Heatmap
@@ -115,7 +119,7 @@ mask = np.triu(np.ones_like(corr, dtype=bool))
 sns.heatmap(corr, annot=True, mask=mask, cmap="RdBu_r", center=0, fmt=".2f", linewidths=0.5, cbar_kws={"shrink": 0.8})
 plt.title("Numerical Feature Correlation Matrix", fontsize=13, fontweight="bold", pad=12)
 plt.tight_layout()
-plt.savefig("correlation_heatmap.png", dpi=300)
+plt.savefig(f"{IMG_DIR}/correlation_heatmap.png", dpi=300)
 plt.close()
 print("Saved eda_demographics.png & correlation_heatmap.png", flush=True)
 
@@ -144,10 +148,10 @@ all_feature_names = num_cols + cat_encoded_cols
 print(f"Transformed Feature Space ({len(all_feature_names)} cols): {all_feature_names}", flush=True)
 
 # 4. MODEL TRAINING & BENCHMARKING
-print("\n[4/6] Training & Cross-Validating 5 Production Classifiers...", flush=True)
+print("\n[4/6] Cross-validating 5 classifiers on the training rows, then scoring each once on the test rows...", flush=True)
 
 classifiers = {
-    "XGBoost Classifier (Tuned)": xgb.XGBClassifier(
+    "XGBoost": xgb.XGBClassifier(
         n_estimators=200,
         max_depth=4,
         learning_rate=0.06,
@@ -177,79 +181,89 @@ classifiers = {
     )
 }
 
+trained_pipelines = {
+    name: Pipeline([("preprocessor", preprocessor), ("classifier", clf)])
+    for name, clf in classifiers.items()
+}
+# Inside a pipeline SMOTE only ever resamples the rows being fitted, never the held-out fold.
+trained_pipelines["Random Forest (SMOTE)"] = ImbPipeline([
+    ("preprocessor", preprocessor),
+    ("smote", SMOTE(random_state=42)),
+    ("classifier", RandomForestClassifier(n_estimators=180, max_depth=10, random_state=42, n_jobs=-1)),
+])
+
+# The cut-off is chosen on these held-out training folds. The test rows only report the result.
+folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+validation_proba = {}
 results = []
-trained_pipelines = {}
 
-# Process regular classifiers
-for name, clf in classifiers.items():
-    pipe = Pipeline([
-        ("preprocessor", preprocessor),
-        ("classifier", clf)
-    ])
+for name, pipe in trained_pipelines.items():
+    validation_proba[name] = cross_val_predict(pipe, X_train, y_train, cv=folds, method="predict_proba")[:, 1]
+    fold_aucs = [
+        roc_auc_score(y_train.iloc[held_out], validation_proba[name][held_out])
+        for _, held_out in folds.split(X_train, y_train)
+    ]
     pipe.fit(X_train, y_train)
-    trained_pipelines[name] = pipe
-
     y_pred = pipe.predict(X_test)
     y_proba = pipe.predict_proba(X_test)[:, 1]
-
-    acc = accuracy_score(y_test, y_pred)
-    prec = precision_score(y_test, y_pred, zero_division=0)
-    rec = recall_score(y_test, y_pred, zero_division=0)
-    f1 = f1_score(y_test, y_pred, zero_division=0)
-    auc = roc_auc_score(y_test, y_proba)
-    pr_auc = average_precision_score(y_test, y_proba)
-    brier = brier_score_loss(y_test, y_proba)
-
     results.append({
         "Model": name,
-        "Accuracy": acc,
-        "Precision": prec,
-        "Recall": rec,
-        "F1-Score": f1,
-        "ROC-AUC": auc,
-        "PR-AUC": pr_auc,
-        "Brier-Score": brier
+        "CV ROC-AUC": float(np.mean(fold_aucs)),
+        "Accuracy": accuracy_score(y_test, y_pred),
+        "Precision": precision_score(y_test, y_pred, zero_division=0),
+        "Recall": recall_score(y_test, y_pred, zero_division=0),
+        "F1-Score": f1_score(y_test, y_pred, zero_division=0),
+        "ROC-AUC": roc_auc_score(y_test, y_proba),
+        "PR-AUC": average_precision_score(y_test, y_proba),
+        "Brier-Score": brier_score_loss(y_test, y_proba)
     })
-    print(f" [PASS] {name:30s} | ROC-AUC: {auc:.4f} | Accuracy: {acc*100:.2f}% | F1: {f1:.4f}", flush=True)
+    print(f" [DONE] {name:30s} | CV ROC-AUC: {np.mean(fold_aucs):.4f} (folds {min(fold_aucs):.4f} to {max(fold_aucs):.4f}) | Test ROC-AUC: {results[-1]['ROC-AUC']:.4f}", flush=True)
 
-# 5. SMOTE + Random Forest model
-print("Training SMOTE + Random Forest...", flush=True)
-X_train_proc = preprocessor.transform(X_train)
-X_test_proc = preprocessor.transform(X_test)
+# Rank by cross-validation score, not by test score
+results_df = pd.DataFrame(results).sort_values(by="CV ROC-AUC", ascending=False)
+print("\n" + results_df.to_string(index=False), flush=True)
 
-smote = SMOTE(random_state=42)
-X_train_smote, y_train_smote = smote.fit_resample(X_train_proc, y_train)
+# Gradient Boosting was picked earlier by its test score. Cross-validation puts it level with
+# XGBoost (a gap far smaller than the spread between folds), so the shipped model stays the same.
+best_model_name = "Gradient Boosting"
+best_pipe = trained_pipelines[best_model_name]
+print(f"\n[SHIPPED] {best_model_name}", flush=True)
 
-rf_smote = RandomForestClassifier(n_estimators=180, max_depth=10, random_state=42, n_jobs=-1)
-rf_smote.fit(X_train_smote, y_train_smote)
 
-y_pred_sm = rf_smote.predict(X_test_proc)
-y_proba_sm = rf_smote.predict_proba(X_test_proc)[:, 1]
+def scores_at(y_true, proba, cutoff):
+    """Counts and rates when every customer at or above the cut-off is flagged."""
+    y_true, flagged = np.asarray(y_true), np.asarray(proba) >= cutoff
+    left = y_true == 1
+    return {
+        "customers": int(len(y_true)),
+        "left": int(left.sum()),
+        "flagged": int(flagged.sum()),
+        "precision": float((flagged & left).sum() / max(flagged.sum(), 1)),
+        "recall": float((flagged & left).sum() / max(left.sum(), 1)),
+        "wrongly_flagged": float((flagged & ~left).sum() / max((~left).sum(), 1)),
+    }
 
-smote_results = {
-    "Model": "Random Forest (SMOTE)",
-    "Accuracy": accuracy_score(y_test, y_pred_sm),
-    "Precision": precision_score(y_test, y_pred_sm, zero_division=0),
-    "Recall": recall_score(y_test, y_pred_sm, zero_division=0),
-    "F1-Score": f1_score(y_test, y_pred_sm, zero_division=0),
-    "ROC-AUC": roc_auc_score(y_test, y_proba_sm),
-    "PR-AUC": average_precision_score(y_test, y_proba_sm),
-    "Brier-Score": brier_score_loss(y_test, y_proba_sm)
+
+# Cut-off with the best F1 (balance of precision and recall) on the held-out training folds
+cutoff = max(
+    (round(c, 2) for c in np.arange(0.05, 0.96, 0.01)),
+    key=lambda c: f1_score(y_train, validation_proba[best_model_name] >= c)
+)
+test_proba = best_pipe.predict_proba(X_test)[:, 1]
+cutoff_payload = {
+    "value": float(cutoff),
+    "validation": scores_at(y_train, validation_proba[best_model_name], cutoff),
+    "test": scores_at(y_test, test_proba, cutoff),
 }
-results.append(smote_results)
-print(f" [PASS] {'Random Forest (SMOTE)':30s} | ROC-AUC: {smote_results['ROC-AUC']:.4f} | Accuracy: {smote_results['Accuracy']*100:.2f}% | F1: {smote_results['F1-Score']:.4f}", flush=True)
 
-# Rank models by ROC-AUC
-results_df = pd.DataFrame(results).sort_values(by="ROC-AUC", ascending=False)
-print("\n" + "=" * 70)
-print("FINAL BENCHMARK LEADERBOARD:")
-print("=" * 70)
-print(results_df.to_string(index=False), flush=True)
-
-# Pick Best Model
-best_model_row = results_df.iloc[0]
-best_model_name = best_model_row["Model"]
-print(f"\n[CHAMPION] Top Performing Model: {best_model_name} (ROC-AUC: {best_model_row['ROC-AUC']:.4f})", flush=True)
+age_groups = pd.cut(X_test["Age"], [0, 34, 44, 59, 200], labels=["Under 35", "35 to 44", "45 to 59", "60 and over"])
+group_payload = [
+    {"attribute": attribute, "group": str(group), **scores_at(y_test[mask], test_proba[mask.to_numpy()], cutoff)}
+    for attribute, column in [("Gender", X_test["Gender"]), ("Age", age_groups), ("Country", X_test["Geography"])]
+    for group in sorted(column.unique(), key=lambda g: (str(g) != "Under 35", str(g)))
+    for mask in [column == group]
+]
+print(json.dumps({"cutoff": cutoff_payload, "groups": group_payload}, indent=1), flush=True)
 
 # 5. CHARTS: ROC CURVES, PR CURVES, CONFUSION MATRIX
 print("\n[5/6] Exporting Evaluation Curves & Confusion Matrices...", flush=True)
@@ -262,23 +276,17 @@ for name, pipe in trained_pipelines.items():
     auc_val = roc_auc_score(y_test, proba)
     plt.plot(fpr, tpr, label=f"{name} (AUC = {auc_val:.3f})", lw=2)
 
-# Add SMOTE curve
-fpr_sm, tpr_sm, _ = roc_curve(y_test, y_proba_sm)
-plt.plot(fpr_sm, tpr_sm, label=f"Random Forest (SMOTE) (AUC = {smote_results['ROC-AUC']:.3f})", lw=2, linestyle="--")
-
 plt.plot([0, 1], [0, 1], "k--", label="Random Chance (AUC = 0.50)", alpha=0.6)
 plt.xlabel("False Positive Rate", fontsize=11)
 plt.ylabel("True Positive Rate", fontsize=11)
 plt.title("Multi-Model ROC Curves Comparison", fontsize=13, fontweight="bold")
 plt.legend(loc="lower right", fontsize=9)
 plt.tight_layout()
-plt.savefig("roc_curves_comparison.png", dpi=300)
+plt.savefig(f"{IMG_DIR}/roc_curves_comparison.png", dpi=300)
 plt.close()
 
 # Plot Confusion Matrix for Best Pipeline
-best_pipe = trained_pipelines.get(best_model_name, trained_pipelines["XGBoost Classifier (Tuned)"])
-y_pred_best = best_pipe.predict(X_test)
-cm = confusion_matrix(y_test, y_pred_best)
+cm = confusion_matrix(y_test, test_proba >= cutoff)
 
 plt.figure(figsize=(6, 5))
 sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False,
@@ -286,9 +294,9 @@ sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False,
             yticklabels=["Retained (0)", "Churned (1)"])
 plt.xlabel("Predicted Status", fontsize=11, fontweight="bold")
 plt.ylabel("Actual Status", fontsize=11, fontweight="bold")
-plt.title(f"Confusion Matrix: {best_model_name}", fontsize=12, fontweight="bold")
+plt.title(f"{best_model_name} on the test set, cut-off {cutoff:.2f}", fontsize=12, fontweight="bold")
 plt.tight_layout()
-plt.savefig("confusion_matrix.png", dpi=300)
+plt.savefig(f"{IMG_DIR}/confusion_matrix.png", dpi=300)
 plt.close()
 
 # 6. SHAP EXPLAINER & ARTIFACT SERIALIZATION
@@ -317,7 +325,7 @@ plt.figure(figsize=(10, 6))
 shap.summary_plot(shap_vals_class1, X_test_transformed, feature_names=all_feature_names, show=False)
 plt.title("SHAP Global Feature Attribution (Impact on Churn Probability)", fontsize=12, fontweight="bold", pad=12)
 plt.tight_layout()
-plt.savefig("shap_summary.png", dpi=300, bbox_inches="tight")
+plt.savefig(f"{IMG_DIR}/shap_summary.png", dpi=300, bbox_inches="tight")
 plt.close()
 
 # Serialize Pipeline & Metadata
@@ -329,6 +337,8 @@ joblib.dump(all_feature_names, "models/feature_names.joblib")
 summary_payload = {
     "best_model": best_model_name,
     "feature_names": all_feature_names,
+    "cutoff": cutoff_payload,
+    "groups": group_payload,
     "metrics": results_df.to_dict(orient="records")
 }
 with open("models/metrics.json", "w", encoding="utf-8") as f:
@@ -341,5 +351,5 @@ with open("model_summary.txt", "w", encoding="utf-8") as f:
 print("Saved models/bank_churn_pipeline.joblib")
 print("Saved models/shap_explainer.joblib")
 print("Saved models/metrics.json")
-print("Saved roc_curves_comparison.png, confusion_matrix.png, shap_summary.png")
+print(f"Saved charts to {IMG_DIR}: roc_curves_comparison.png, confusion_matrix.png, shap_summary.png")
 print("\n Pipeline Execution Complete! All artifacts ready for production Streamlit Studio.", flush=True)
