@@ -14,6 +14,8 @@
 
 > **A Streamlit app that estimates which bank customers may leave, shows why with SHAP, and tests what a retention campaign could return. Learning project, not for real decisions about customers.**
 
+**[Open the live demo](https://bank-churn-prediction-studio-mrl8whyxpnhkyfvfwmtqwq.streamlit.app/)**. It sleeps when nobody has used it for a while. If you see a sleep page, press the button to wake it; it may take a minute to start.
+
 <p align="center">
   <img src="assets/img/roc_curves_comparison.png" alt="Multi-Model ROC Curves Comparison" width="48%" />
   <img src="assets/img/shap_summary.png" alt="SHAP Feature Attribution" width="48%" />
