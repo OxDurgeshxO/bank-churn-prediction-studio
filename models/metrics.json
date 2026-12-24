@@ -13,19 +13,121 @@
     "Geography_Spain",
     "Gender_Male"
   ],
-  "metrics": [
+  "cutoff": {
+    "value": 0.27,
+    "validation": {
+      "customers": 8000,
+      "left": 1630,
+      "flagged": 1884,
+      "precision": 0.5817409766454352,
+      "recall": 0.6723926380368098,
+      "wrongly_flagged": 0.12370486656200942
+    },
+    "test": {
+      "customers": 2000,
+      "left": 407,
+      "flagged": 475,
+      "precision": 0.5852631578947368,
+      "recall": 0.683046683046683,
+      "wrongly_flagged": 0.12366603892027621
+    }
+  },
+  "groups": [
     {
-      "Model": "Gradient Boosting",
-      "Accuracy": 0.8705,
-      "Precision": 0.7890625,
-      "Recall": 0.4963144963144963,
-      "F1-Score": 0.6093514328808446,
-      "ROC-AUC": 0.8702971075852431,
-      "PR-AUC": 0.7225128549579775,
-      "Brier-Score": 0.09852998321090825
+      "attribute": "Gender",
+      "group": "Female",
+      "customers": 930,
+      "left": 233,
+      "flagged": 282,
+      "precision": 0.5921985815602837,
+      "recall": 0.7167381974248928,
+      "wrongly_flagged": 0.1649928263988522
     },
     {
-      "Model": "XGBoost Classifier (Tuned)",
+      "attribute": "Gender",
+      "group": "Male",
+      "customers": 1070,
+      "left": 174,
+      "flagged": 193,
+      "precision": 0.5751295336787565,
+      "recall": 0.6379310344827587,
+      "wrongly_flagged": 0.09151785714285714
+    },
+    {
+      "attribute": "Age",
+      "group": "Under 35",
+      "customers": 744,
+      "left": 50,
+      "flagged": 24,
+      "precision": 0.4166666666666667,
+      "recall": 0.2,
+      "wrongly_flagged": 0.020172910662824207
+    },
+    {
+      "attribute": "Age",
+      "group": "35 to 44",
+      "customers": 776,
+      "left": 144,
+      "flagged": 152,
+      "precision": 0.5131578947368421,
+      "recall": 0.5416666666666666,
+      "wrongly_flagged": 0.11708860759493671
+    },
+    {
+      "attribute": "Age",
+      "group": "45 to 59",
+      "customers": 380,
+      "left": 187,
+      "flagged": 267,
+      "precision": 0.6441947565543071,
+      "recall": 0.9197860962566845,
+      "wrongly_flagged": 0.49222797927461137
+    },
+    {
+      "attribute": "Age",
+      "group": "60 and over",
+      "customers": 100,
+      "left": 26,
+      "flagged": 32,
+      "precision": 0.5625,
+      "recall": 0.6923076923076923,
+      "wrongly_flagged": 0.1891891891891892
+    },
+    {
+      "attribute": "Country",
+      "group": "France",
+      "customers": 1021,
+      "left": 175,
+      "flagged": 183,
+      "precision": 0.5792349726775956,
+      "recall": 0.6057142857142858,
+      "wrongly_flagged": 0.09101654846335698
+    },
+    {
+      "attribute": "Country",
+      "group": "Germany",
+      "customers": 504,
+      "left": 151,
+      "flagged": 205,
+      "precision": 0.5951219512195122,
+      "recall": 0.8079470198675497,
+      "wrongly_flagged": 0.23512747875354106
+    },
+    {
+      "attribute": "Country",
+      "group": "Spain",
+      "customers": 475,
+      "left": 81,
+      "flagged": 87,
+      "precision": 0.5747126436781609,
+      "recall": 0.6172839506172839,
+      "wrongly_flagged": 0.09390862944162437
+    }
+  ],
+  "metrics": [
+    {
+      "Model": "XGBoost",
+      "CV ROC-AUC": 0.865087497953405,
       "Accuracy": 0.8685,
       "Precision": 0.7857142857142857,
       "Recall": 0.4864864864864865,
@@ -35,7 +137,19 @@
       "Brier-Score": 0.09929729253053665
     },
     {
+      "Model": "Gradient Boosting",
+      "CV ROC-AUC": 0.8623753984840752,
+      "Accuracy": 0.8705,
+      "Precision": 0.7890625,
+      "Recall": 0.4963144963144963,
+      "F1-Score": 0.6093514328808446,
+      "ROC-AUC": 0.8702971075852431,
+      "PR-AUC": 0.7225128549579775,
+      "Brier-Score": 0.09852998321090825
+    },
+    {
       "Model": "Random Forest (Balanced)",
+      "CV ROC-AUC": 0.8587040479240304,
       "Accuracy": 0.8225,
       "Precision": 0.5483271375464684,
       "Recall": 0.7248157248157249,
@@ -46,16 +160,18 @@
     },
     {
       "Model": "Random Forest (SMOTE)",
+      "CV ROC-AUC": 0.8538432645356396,
       "Accuracy": 0.838,
       "Precision": 0.5904139433551199,
       "Recall": 0.6658476658476659,
       "F1-Score": 0.625866050808314,
       "ROC-AUC": 0.8596393003172665,
       "PR-AUC": 0.6829634901076977,
-      "Brier-Score": 0.12134952103271078
+      "Brier-Score": 0.12134952103271077
     },
     {
       "Model": "Logistic Regression (Baseline)",
+      "CV ROC-AUC": 0.7627654554034923,
       "Accuracy": 0.808,
       "Precision": 0.5891472868217055,
       "Recall": 0.18673218673218672,
